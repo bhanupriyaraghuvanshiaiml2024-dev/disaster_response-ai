@@ -1,0 +1,13 @@
+report_id,source,source_trust,timestamp,text,location_hint,lat,lon,reported_casualties,image_file
+R001,citizen_call,0.75,2026-08-14T10:02:00,"Severe waterlogging near Vijay Nagar Square Indore, cars are half submerged and traffic is completely blocked.","Vijay Nagar Square, Indore",22.7533,75.8937,0,vijay_nagar_flood_1.jpg
+R002,social_media,0.4,2026-08-14T10:05:30,Heavy flooding at Vijay Nagar main road! Water entering ground floor shops near Sayaji.,"Vijay Nagar, Indore",22.7541,75.8945,0,
+R003,field_team,0.95,2026-08-14T10:11:00,"Unit 4 on site at Vijay Nagar Square. Knee-deep floodwater blocking AB Road, diverting traffic.","Vijay Nagar Square, Indore",22.753,75.8932,0,vijay_nagar_flood_2.jpg
+R004,social_media,0.45,2026-08-14T10:14:15,Stuck near Vijay Nagar Indore due to sudden flash flood on main square. Need police help.,"Vijay Nagar, Indore",22.7536,75.894,0,
+R005,social_media,0.4,2026-08-14T10:20:00,Old building wall collapsed near Rajwada market! At least 12 people feared trapped under debris!,"Rajwada, Indore",22.7186,75.8557,12,rajwada_collapse.jpg
+R006,field_team,0.95,2026-08-14T10:28:00,"Inspection at Rajwada market: outer boundary wall of vacant structure collapsed. Zero casualties, no one trapped.","Rajwada, Indore",22.7189,75.856,0,
+R007,official_archive,0.9,2024-07-22T14:00:00,Historical archive record: Water overflow near Palasia Square during 2024 monsoon.,"Palasia Square, Indore",22.7244,75.8839,0,old_flood_2024.jpg
+R008,social_media,0.35,2026-08-14T10:35:00,BREAKING: Palasia Square completely underwater right now! Look at this photo!,"Palasia Square, Indore",22.7244,75.8839,0,old_flood_2024_reposted.jpg
+R009,citizen_call,0.8,2026-08-14T10:40:00,"Transformer short circuit and fire near Bhawarkua Square hostel area, 3 students suffering smoke inhalation.","Bhawarkua Square, Indore",22.6926,75.8676,3,bhawarkua_fire.jpg
+R010,citizen_call,0.85,2026-08-14T10:43:00,"Ambulance and fire brigade urgently needed at Bhawarkua Square, electric pole fire spreading.","Bhawarkua Square, Indore",22.6929,75.868,3,
+R011,social_media,0.3,2026-08-14T10:45:00,This rain in Indore makes me want hot poha and jalebi at Sarafa tonight!,"Sarafa, Indore",22.7177,75.8545,0,food_noise.jpg
+R012,social_media,0.3,2026-08-14T10:48:00,"Just finished watching that disaster movie on Netflix, crazy earthquake scenes.",Indore,22.7196,75.8577,0,

@@ -1,0 +1,14 @@
+# Python virtual environment (NEVER push this to GitHub)
+venv/
+.venv/
+env/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables & OS clutter
+.env
+.DS_Store
+Thumbs.db
