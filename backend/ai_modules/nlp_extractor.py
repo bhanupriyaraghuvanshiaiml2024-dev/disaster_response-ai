@@ -40,18 +40,27 @@ def extract_casualties(text: str) -> int:
     return 0
 
 def resolve_location(text: str, location_hint: str = None, fallback_lat: float = None, fallback_lon: float = None):
-    """Extracts GPE/LOC entities and resolves GPS coordinates."""
-    if location_hint and location_hint in LOCAL_GEO_CACHE:
-        lat, lon = LOCAL_GEO_CACHE[location_hint]
-        return location_hint, lat, lon
+    """Extracts GPE/LOC entities and resolves GPS coordinates with case-insensitive partial match."""
+    search_str = f"{location_hint or ''} {text or ''}".strip().lower()
 
+    # 1. Case-insensitive & partial match against LOCAL_GEO_CACHE
+    for loc_name, (lat, lon) in LOCAL_GEO_CACHE.items():
+        if loc_name == "Indore":
+            continue
+        base_name = (
+            loc_name.lower()
+            .replace(", indore", "")
+            .replace(" square", "")
+            .replace(" chouraha", "")
+            .strip()
+        )
+        if loc_name.lower() in search_str or (base_name and base_name in search_str):
+            return loc_name, lat, lon
+
+    # 2. Fallback to spaCy NER + Nominatim
     doc = nlp(text)
     places = [ent.text for ent in doc.ents if ent.label_ in ("GPE", "LOC", "FAC")]
     query = f"{places[0]}, Indore" if places else (location_hint or "Indore")
-
-    if query in LOCAL_GEO_CACHE:
-        lat, lon = LOCAL_GEO_CACHE[query]
-        return query, lat, lon
 
     try:
         loc = geolocator.geocode(query, timeout=3)

@@ -1,7 +1,7 @@
 import math
-from sentence_transformers import SentenceTransformer, util
+from sentence_transformers import util
+from backend.ai_modules.nlp_extractor import embed_model as cluster_model
 
-cluster_model = SentenceTransformer("all-MiniLM-L6-v2")
 
 def haversine_km(lat1, lon1, lat2, lon2) -> float:
     """Calculates distance in kilometers between two GPS coordinates."""
@@ -9,16 +9,23 @@ def haversine_km(lat1, lon1, lat2, lon2) -> float:
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2)**2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2)**2
+    a = (
+        math.sin(dphi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    )
     return 2 * R * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
-def calculate_priority(category: str, max_casualties: int, report_count: int, has_conflict: bool) -> str:
+
+def calculate_priority(
+    category: str, max_casualties: int, report_count: int, has_conflict: bool
+) -> str:
     """Determines incident priority level for control room triage."""
     if max_casualties >= 5 or "Fire" in category:
         return "Critical"
     if max_casualties > 0 or report_count >= 3 or has_conflict:
         return "High"
     return "Medium"
+
 
 class IncidentEngine:
     def __init__(self):
@@ -41,6 +48,16 @@ class IncidentEngine:
         matched_incident = None
         for inc in self.incidents:
             dist = haversine_km(nlp_data["lat"], nlp_data["lon"], inc["lat"], inc["lon"])
+
+            # Rebuild embedding safely if incident was loaded from SQLite
+            if "embedding" not in inc or inc["embedding"] is None:
+                inc_text = (
+                    inc["reports"][0]["text"]
+                    if inc.get("reports")
+                    else inc.get("location", "")
+                )
+                inc["embedding"] = cluster_model.encode(inc_text, convert_to_tensor=True)
+
             sim = float(util.cos_sim(new_emb, inc["embedding"])[0])
             if dist <= 1.5 and (inc["category"] == nlp_data["category"] or sim >= 0.45):
                 matched_incident = inc
@@ -96,9 +113,15 @@ class IncidentEngine:
                 "max_casualties": nlp_data["casualties"],
                 "has_conflict": False,
                 "conflict_details": None,
-                "media_flag": vision_data["media_status"] if vision_data["has_image"] else "No Media",
+                "media_flag": (
+                    vision_data["media_status"]
+                    if vision_data["has_image"]
+                    else "No Media"
+                ),
                 "status": "Unassigned",
-                "priority": calculate_priority(nlp_data["category"], nlp_data["casualties"], 1, False),
+                "priority": calculate_priority(
+                    nlp_data["category"], nlp_data["casualties"], 1, False
+                ),
                 "reports": [report_entry]
             }
             self.incidents.append(new_inc)

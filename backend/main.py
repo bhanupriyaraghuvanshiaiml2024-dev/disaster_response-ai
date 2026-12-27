@@ -12,6 +12,17 @@ from pydantic import BaseModel
 from backend.ai_modules.incident_clusterer import IncidentEngine
 from backend.ai_modules.nlp_extractor import analyze_report_text
 from backend.ai_modules.vision_verifier import KNOWN_IMAGE_HASHES, verify_image
+from backend.database import (
+    clear_db,
+    init_db,
+    load_archived_incidents,
+    load_incidents,
+    load_noise,
+    load_sim_index,
+    save_incident,
+    save_noise,
+    save_sim_index,
+)
 
 app = FastAPI(
     title="AI Disaster Information Verification & Response Support API",
@@ -31,12 +42,25 @@ app.add_middleware(
 os.makedirs("data/images", exist_ok=True)
 app.mount("/images", StaticFiles(directory="data/images"), name="images")
 
-# Initialize AI Engine & Simulation State
+# Initialize SQLite Database
+init_db()
+
+# Initialize AI Engine & Restore Saved State from SQLite
 engine = IncidentEngine()
+engine.incidents = load_incidents()
+engine.discarded_noise = load_noise()
+
+# Rebuild image hashes from SQLite quickly (only existing files)
+for inc in engine.incidents:
+    for r in inc.get("reports", []):
+        img = r.get("image_file")
+        if img and os.path.exists(os.path.join("data/images", img)):
+            verify_image(img, r["report_id"], r["timestamp"])
+
 with open("data/raw/indore_demo_reports.json", "r") as f:
     DEMO_REPORTS = json.load(f)
 
-sim_index = 0
+sim_index = load_sim_index()
 
 
 class StatusUpdate(BaseModel):
@@ -46,7 +70,7 @@ class StatusUpdate(BaseModel):
 
 
 def serialize_incident(inc: dict) -> dict:
-    """Removes PyTorch tensor embeddings before sending JSON to the frontend."""
+    """Removes PyTorch tensor embeddings before sending JSON to frontend or SQLite."""
     clean_inc = {k: v for k, v in inc.items() if k != "embedding"}
     return clean_inc
 
@@ -84,6 +108,12 @@ def simulate_next_report():
     nlp_res = analyze_report_text(raw_report)
     vis_res = verify_image(raw_report.get("image_file"), raw_report["report_id"], raw_report["timestamp"])
     incident = engine.process_report(raw_report, nlp_res, vis_res)
+
+    # Persist to SQLite
+    save_sim_index(sim_index)
+    if incident:
+        save_incident(serialize_incident(incident))
+    save_noise(engine.discarded_noise)
 
     return {
         "processed_report": raw_report,
@@ -123,6 +153,9 @@ async def submit_live_report(
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(image.file, buffer)
 
+    # Normalize lowercase location hint (e.g., "rajwada" -> "Rajwada")
+    normalized_location = location_hint.strip().title() if location_hint else None
+
     trust_map = {"field_team": 0.95, "citizen_call": 0.75, "social_media": 0.40}
     raw_report = {
         "report_id": report_id,
@@ -130,7 +163,7 @@ async def submit_live_report(
         "source_trust": trust_map.get(source, 0.50),
         "timestamp": timestamp,
         "text": text,
-        "location_hint": location_hint,
+        "location_hint": normalized_location,
         "lat": lat,
         "lon": lon,
         "reported_casualties": reported_casualties,
@@ -140,6 +173,11 @@ async def submit_live_report(
     nlp_res = analyze_report_text(raw_report)
     vis_res = verify_image(saved_filename, report_id, timestamp)
     incident = engine.process_report(raw_report, nlp_res, vis_res)
+
+    # Persist to SQLite
+    if incident:
+        save_incident(serialize_incident(incident))
+    save_noise(engine.discarded_noise)
 
     return {
         "report_id": report_id,
@@ -160,17 +198,28 @@ def update_incident_status(incident_id: str, payload: StatusUpdate):
             if payload.resolve_conflict:
                 inc["has_conflict"] = False
                 inc["conflict_details"] = "Verified & resolved by control room operator."
-            return {"message": f"{incident_id} updated", "incident": serialize_incident(inc)}
+
+            clean_inc = serialize_incident(inc)
+            save_incident(clean_inc)
+            return {"message": f"{incident_id} updated", "incident": clean_inc}
 
     raise HTTPException(status_code=404, detail="Incident not found")
 
 
+@app.get("/api/v1/archive")
+def get_archived_incidents():
+    """Returns previous incidents saved before reset."""
+    archived = load_archived_incidents()
+    return {"total_archived": len(archived), "archived_incidents": archived}
+
+
 @app.post("/api/v1/reset")
 def reset_system():
-    """Clears all active incidents and resets simulation index back to 0."""
+    """Archives active incidents, clears active dashboard/SQLite DB, and resets simulation index to 0."""
     global sim_index
     engine.incidents.clear()
     engine.discarded_noise.clear()
     KNOWN_IMAGE_HASHES.clear()
     sim_index = 0
-    return {"message": "System reset to clean state."}
+    clear_db()
+    return {"message": "System reset to clean state. Previous data archived safely."}
